@@ -233,6 +233,9 @@ body:not(.bereit) #buehne::after { content: attr(data-meldung); position: absolu
 .lightbox figcaption { margin-top: 10px; color: var(--text-2); font-size: 14px; text-align: center; }
 .lightbox button { position: relative; z-index: 3; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--linie); border-radius: 50%; width: 46px; height: 46px; font-size: 24px; }
 .lb-zu { position: absolute; top: 18px; right: 18px; font-size: 18px !important; }
+.lightbox .lb-zurueck, .lightbox .lb-vor { position: absolute; top: calc(50% - 23px); background: rgba(5, 7, 10, 0.65); }
+.lightbox .lb-zurueck { left: 14px; }
+.lightbox .lb-vor { right: 14px; }
 
 /* Lebensweg */
 #karte { height: 340px; border-radius: 12px; background: #0f131b; }
@@ -426,9 +429,7 @@ body[data-panel="voll"] .leiste-oben { right: min(580px, 100vw); }   /* Kopfleis
   .zk p { font-size: 12px; }
   .lightbox { padding: 8px; }
   .lightbox figure { max-width: calc(100vw - 16px); }
-  .lb-zurueck, .lb-vor { position: absolute; bottom: 14px; }
-  .lb-zurueck { left: 14px; }
-  .lb-vor { right: 14px; }
+  .lightbox .lb-zurueck, .lightbox .lb-vor { top: auto; bottom: 14px; }
 }
 
 /* --- Kopfleiste: am PC alles in einer Zeile, sonst nur Hauptperson und Menüknopf (☰) --------------------- */
