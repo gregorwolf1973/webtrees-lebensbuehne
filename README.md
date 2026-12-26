@@ -122,7 +122,7 @@ Achte bei fremden Aufnahmen und Liedern auf die Lizenz.
 
 ## Zeitgeschehen
 
-Mitgeliefert sind Ereignisse für Europa und die Welt sowie für viele Länder und Regionen, zweisprachig, in `resources/data/zeitgeschehen.json`. Welche eine Person sieht, richtet sich nach den Orten ihres Lebens: Die Lebensbühne erkennt Land und Region am Ortsnamen samt Oberorten (deutsch, englisch oder landessprachlich, z. B. „Billed, Timiș, Rumänien“, „Geretsried, D“, „Chicago, Illinois, USA“). Ereignisse für Europa und die Welt sehen alle.
+Mitgeliefert sind Ereignisse für Europa und die Welt sowie für viele Länder und Regionen, auf Deutsch, Englisch und Katalanisch, in `resources/data/zeitgeschehen.json`. Welche eine Person sieht, richtet sich nach den Orten ihres Lebens: Die Lebensbühne erkennt Land und Region am Ortsnamen samt Oberorten (deutsch, englisch oder landessprachlich, z. B. „Billed, Timiș, Rumänien“, „Geretsried, D“, „Chicago, Illinois, USA“). Ereignisse für Europa und die Welt sehen alle.
 
 **Eigene Ereignisse** kommen in den Datenordner und bleiben bei Updates erhalten:
 
@@ -145,9 +145,9 @@ Das Format ist dasselbe wie in der mitgelieferten Datei, eine Liste von Einträg
 
 ## Sprachen
 
-Die Oberfläche folgt der Sprache, die in webtrees eingestellt ist: Deutsch oder Englisch, jede andere Sprache bekommt Englisch; Ereignisnamen wie Geburt, Hochzeit und Tod und einige weitere Wörter kommen dann aus den Übersetzungen von webtrees selbst. Weitere Sprachen lassen sich ergänzen: `resources/lang/en.json` kopieren (z. B. als `fr.json`) und die Werte übersetzen; die Schlüssel sind die deutschen Texte. Sobald es diese Datei gibt, zeigt die Lebensbühne in dieser Sprache auch das Zeitgeschehen (`titel_fr`, `text_fr` in `zeitgeschehen.json`) und die Liedtitel (`titel_fr` in `lieder.json`). Erzählungen in einer anderen Sprache kommen als `data/lebensbuehne/geschichten/<Baumname>.<sprache>.json` dazu, sonst wird die deutsche gezeigt.
+Die Oberfläche folgt der Sprache, die in webtrees eingestellt ist: Deutsch, Englisch, Niederländisch oder Katalanisch, jede andere Sprache bekommt Englisch; Ereignisnamen wie Geburt, Hochzeit und Tod und einige weitere Wörter kommen dann aus den Übersetzungen von webtrees selbst. Weitere Sprachen lassen sich ergänzen: `resources/lang/en.json` kopieren (z. B. als `fr.json`) und die Werte übersetzen; die Schlüssel sind die deutschen Texte. Sobald es diese Datei gibt, zeigt die Lebensbühne in dieser Sprache auch das Zeitgeschehen (`titel_fr`, `text_fr` in `zeitgeschehen.json`) und die Liedtitel (`titel_fr` in `lieder.json`). Erzählungen in einer anderen Sprache kommen als `data/lebensbuehne/geschichten/<Baumname>.<sprache>.json` dazu, sonst wird die deutsche gezeigt.
 
-*English: the interface follows the webtrees language (German or English; other languages fall back to English, with event names such as birth, marriage and death taken from the webtrees translations). Translations live in `resources/lang/<language>.json`, keyed by the German text. Once that file exists, historical events and song titles can be translated too: add `titel_<language>` and `text_<language>` (note the German spelling `titel`) next to `titel_en` and `text_en` in `resources/data/zeitgeschehen.json`, and `titel_<language>` in `resources/musik/lieder.json`. Missing translations fall back to English.*
+*English: the interface follows the webtrees language (German, English, Dutch or Catalan; other languages fall back to English, with event names such as birth, marriage and death taken from the webtrees translations). Translations live in `resources/lang/<language>.json`, keyed by the German text. Once that file exists, historical events and song titles can be translated too: add `titel_<language>` and `text_<language>` (note the German spelling `titel`) next to `titel_en` and `text_en` in `resources/data/zeitgeschehen.json`, and `titel_<language>` in `resources/musik/lieder.json`. Missing translations fall back to English.*
 
 ## Lizenz
 
