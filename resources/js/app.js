@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ladeDaten, ansicht, netz, phonetik, jahreKurz, verwandtschaft, zeitFuerAnsicht, weltgeschehenZeigen, JETZT } from 'lb/daten.js';
-import { t, EN as SPRACHE_EN } from 'lb/text.js';
+import { t, EN as SPRACHE_EN, inSprache } from 'lb/text.js';
 import { Panel } from 'lb/panel.js';
 import * as klang from 'lb/klang.js';
 import { baueHimmel } from 'lb/himmel.js';
@@ -1231,7 +1231,7 @@ async function liederLaden() {
   return [];
 }
 let eigenesLied = null, liederMit = [];
-const liedTitel = l => (SPRACHE_EN && l.titel_en) || l.titel;
+const liedTitel = l => inSprache(l, 'titel');
 const liedAuswahl = document.getElementById('lied-wahl');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function baueLiedAuswahl() {
@@ -1255,7 +1255,7 @@ function setzeLied(q) {
   document.getElementById('lied-name').textContent = q ? (q.lied ? '' : q.name) : t('Kein Lied – eigene Datei über „Datei wählen …“ einbinden');
   const l = q?.lied;
   document.getElementById('lied-quelle').innerHTML = l
-    ? `${esc(l.urheber)} · <a href="${esc(sichereUrl(l.lizenzUrl) || sichereUrl(l.quelle))}" target="_blank" rel="noopener">${esc((SPRACHE_EN && l.lizenz_en) || l.lizenz)}</a> · <a href="${esc(sichereUrl(l.quelle))}" target="_blank" rel="noopener">${esc(t('Quelle'))}</a>`
+    ? `${esc(l.urheber)} · <a href="${esc(sichereUrl(l.lizenzUrl) || sichereUrl(l.quelle))}" target="_blank" rel="noopener">${esc(inSprache(l, 'lizenz'))}</a> · <a href="${esc(sichereUrl(l.quelle))}" target="_blank" rel="noopener">${esc(t('Quelle'))}</a>`
       + ` · <a href="#" id="lied-laden">${esc(t('⬇ Herunterladen'))}</a>` : '';
   document.getElementById('lied-laden')?.addEventListener('click', ev => {
     ev.preventDefault();

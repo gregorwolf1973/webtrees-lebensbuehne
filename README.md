@@ -139,15 +139,15 @@ Das Format ist dasselbe wie in der mitgelieferten Datei, eine Liste von Einträg
 - `jahr`, `bis`: Zeitraum
 - `orte` (optional): Dorf- oder Stadtgeschichte, z. B. `["grossjetscha", "iecea mare"]`; der Eintrag erscheint dann nur bei Personen, die an einem Ort mit diesem Namensteil gelebt haben (Groß- und Kleinschreibung, „ß“ und Bindestriche zählen nicht)
 - `regionen`: `welt`, `europa`, `deutschland`, `oesterreich`, `schweiz`, `ungarn`, `rumaenien`, `serbien`, `banat`, `westen` (Lothringen, Luxemburg, Pfalz, Saarland, Elsass), `frankreich`, `luxemburg`, `belgien`, `niederlande`, `italien`, `polen`, `tschechien`, `slowakei`, `kroatien`, `russland`, `ukraine`, `grossbritannien`, `irland`, `skandinavien`, `usa`, `kanada`, `lateinamerika`, `australien`
-- `titel`, `text` (deutsch), `titel_en`, `text_en` (englisch)
+- `titel`, `text` (deutsch), `titel_en`, `text_en` (englisch); weitere Sprachen genauso mit ihrem Kürzel, z. B. `titel_ca`, `text_ca` (siehe „Sprachen“). Fehlt eine Übersetzung, erscheint die englische
 - `gruppe`: dasselbe Ereignis in mehreren Fassungen (allgemein und regional); gezeigt wird je Gruppe nur die passendste, eigene Einträge gehen vor
 - `klang`: Geräusche, mehrere mit `+` verbunden, z. B. `krieg2+totenglocke`; sie erklingen nacheinander, nie zugleich
 
 ## Sprachen
 
-Die Oberfläche folgt der Sprache, die in webtrees eingestellt ist: Deutsch oder Englisch, jede andere Sprache bekommt Englisch; Ereignisnamen wie Geburt, Hochzeit und Tod und einige weitere Wörter kommen dann aus den Übersetzungen von webtrees selbst. Weitere Sprachen lassen sich ergänzen: `resources/lang/en.json` kopieren (z. B. als `fr.json`) und die Werte übersetzen; die Schlüssel sind die deutschen Texte. Erzählungen in einer anderen Sprache kommen als `data/lebensbuehne/geschichten/<Baumname>.<sprache>.json` dazu, sonst wird die deutsche gezeigt.
+Die Oberfläche folgt der Sprache, die in webtrees eingestellt ist: Deutsch oder Englisch, jede andere Sprache bekommt Englisch; Ereignisnamen wie Geburt, Hochzeit und Tod und einige weitere Wörter kommen dann aus den Übersetzungen von webtrees selbst. Weitere Sprachen lassen sich ergänzen: `resources/lang/en.json` kopieren (z. B. als `fr.json`) und die Werte übersetzen; die Schlüssel sind die deutschen Texte. Sobald es diese Datei gibt, zeigt die Lebensbühne in dieser Sprache auch das Zeitgeschehen (`titel_fr`, `text_fr` in `zeitgeschehen.json`) und die Liedtitel (`titel_fr` in `lieder.json`). Erzählungen in einer anderen Sprache kommen als `data/lebensbuehne/geschichten/<Baumname>.<sprache>.json` dazu, sonst wird die deutsche gezeigt.
 
-*English: the interface follows the webtrees language (German or English; other languages fall back to English, with event names such as birth, marriage and death taken from the webtrees translations). Translations live in `resources/lang/<language>.json`, keyed by the German text.*
+*English: the interface follows the webtrees language (German or English; other languages fall back to English, with event names such as birth, marriage and death taken from the webtrees translations). Translations live in `resources/lang/<language>.json`, keyed by the German text. Once that file exists, historical events and song titles can be translated too: add `titel_<language>` and `text_<language>` (note the German spelling `titel`) next to `titel_en` and `text_en` in `resources/data/zeitgeschehen.json`, and `titel_<language>` in `resources/musik/lieder.json`. Missing translations fall back to English.*
 
 ## Lizenz
 

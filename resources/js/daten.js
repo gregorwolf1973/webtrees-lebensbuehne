@@ -1,5 +1,5 @@
 // Daten laden und aufbereiten: geschätzte Jahre, Regionen, Verwandtschaft, Texte für Lebenslauf und Bildgeschichte.
-import { t, EN } from 'lb/text.js';
+import { t, EN, inSprache } from 'lb/text.js';
 
 export const JETZT = new Date().getFullYear();
 // Im webtrees-Modul setzt die Seite die Adressen (window.LEBENSBUEHNE), lokal gelten die Dateien in data/ und media/
@@ -12,7 +12,7 @@ export async function ladeDaten() {
   ]);
   // eigene Ereignisse der Installation (data/lebensbuehne/zeitgeschehen.json) kommen dazu und gehen in ihrer Gruppe vor
   const zeit = [...zeitMit, ...(LB.zeitgeschehenEigen || []).map(z => ({ ...z, eigen: true }))]
-    .map(z => EN ? { ...z, titel: z.titel_en || z.titel, text: z.text_en || z.text } : z)
+    .map(z => ({ ...z, titel: inSprache(z, 'titel'), text: inSprache(z, 'text') }))
     .sort((a, b) => a.jahr - b.jahr);
   const personen = roh.personen;
   const byId = new Map(personen.map(p => [p.id, p]));
