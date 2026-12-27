@@ -2,7 +2,7 @@
 // oben nach unten, jede Person ist ein Balken von der Geburt bis zum Tod, Hochzeiten sind waagrechte Linien, an denen die Kinder
 // hängen. Direkte Vorfahren sind breit und farbig, ihre Geschwister schmal. Maße in Einheiten: 1 = Breite eines breiten Balkens.
 import { t } from 'lb/text.js';
-import { LB, JETZT, zeitFuerAnsicht, passtZeitgeschehen } from 'lb/daten.js';
+import { LB, JETZT, zeitFuerAnsicht, miterlebt } from 'lb/daten.js';
 
 const BREIT = 1, SCHMAL = 0.5, LUFT = 0.17;
 const JAHR_MIN = 0.11;           // so viel Höhe braucht ein Jahr mindestens, damit Name und Beruf in ein Leben passen
@@ -291,8 +291,8 @@ function anordnen(eintraege, { verhaeltnis = 16 / 9, zeit = [], verziert = true,
       legende = { ...reihen, x: box.x0 + 1.5 * RAND * gross, y: box.y1 - streifen };
     }
   }
-  // nur, was einer der Vorfahren miterlebt haben kann: passende Gegend und damals am Leben
-  const ahnen = plaetze.filter(q => q.breit).map(q => q.e.p), erlebt = z => ahnen.some(p => (z.bis ?? z.jahr) >= p.jahrE && z.jahr <= p.ende && passtZeitgeschehen(z, p));
+  // nur, was einer der Vorfahren miterlebt haben kann, auch bei eigenen Einträgen
+  const ahnen = plaetze.filter(q => q.breit).map(q => q.e.p), erlebt = z => ahnen.some(p => miterlebt(z, p));
   const ereignisse = zeitFuerAnsicht(ahnen, zeit.filter(z => z.jahr >= anfang + 4 && z.jahr <= JETZT && erlebt(z)));
   return { plaetze, kanten: [], familien: [], box, kontur: [], kleinstes: 1, ohnePaare: true, eigenesBild: true, eigenerTitel: true, blatt: BLATT, textHoehe: 0.22, warten,
     hinten: k => malen(k, { plaetze, familien, box, Y, sy, anfang, ende, ereignisse, start, gross, legende, spruch }) };

@@ -366,8 +366,11 @@ export function zeitgeschehenFuer(p, alle) {
 }
 
 // Zeitgeschehen für alle Personen einer Ansicht (Abspann, Marken am Boden, Geräusche)
+/** Kann die Person das Ereignis erlebt haben: passende Gegend und damals am Leben? */
+export const miterlebt = (z, p) => (z.bis ?? z.jahr) >= p.jahrE && z.jahr <= p.ende && passtZeitgeschehen(z, p);
+/** Zeitgeschehen zu den Personen im Bild; bei eigenen Einträgen der Installation genügt die Gegend */
 export function zeitFuerAnsicht(personen, alle) {
-  return besteJeGruppe(alle.filter(z => personen.some(p => passtZeitgeschehen(z, p))), personen);
+  return besteJeGruppe(alle.filter(z => personen.some(p => (z.eigen ? passtZeitgeschehen : miterlebt)(z, p))), personen);
 }
 
 export function verwandtschaft(p) {
