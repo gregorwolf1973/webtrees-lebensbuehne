@@ -516,5 +516,10 @@
   "Startansicht – beim Öffnen dieser Hauptperson": "Startweergave – verschijnt bij het openen van deze hoofdpersoon",
   "Als Startansicht verwenden": "Als startweergave gebruiken",
   "Ansicht „{name}“ überschrieben.": "Weergave „{name}” overschreven.",
-  "Ansicht „{name}“ gespeichert.": "Weergave „{name}” opgeslagen."
+  "Ansicht „{name}“ gespeichert.": "Weergave „{name}” opgeslagen.",
+  "Zeittafel": "Tijdtafel",
+  "Jedes Leben ein Balken auf der Zeitachse von oben nach unten, Hochzeiten als Linien, daran die Kinder": "Elk leven een balk op de tijdlijn van boven naar beneden, huwelijken als lijnen met daaraan de kinderen",
+  "Millimeterpapier und Handschrift": "Millimeterpapier en handschrift",
+  "sehr eng: Schrift nur {px} Pixel hoch": "erg krap: tekst maar {px} pixels hoog",
+  "Ahnentafel: {namen}": "Kwartierstaat: {namen}"
 }

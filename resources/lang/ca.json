@@ -516,5 +516,10 @@
   "Startansicht – beim Öffnen dieser Hauptperson": "Vista inicial: en obrir aquesta persona principal",
   "Als Startansicht verwenden": "Fes servir com a vista inicial",
   "Ansicht „{name}“ überschrieben.": "S'ha sobreescrit la vista «{name}».",
-  "Ansicht „{name}“ gespeichert.": "S'ha desat la vista «{name}»."
+  "Ansicht „{name}“ gespeichert.": "S'ha desat la vista «{name}».",
+  "Zeittafel": "Taula cronològica",
+  "Jedes Leben ein Balken auf der Zeitachse von oben nach unten, Hochzeiten als Linien, daran die Kinder": "Cada vida és una barra a la línia del temps, de dalt a baix; els matrimonis són línies d'on pengen els fills",
+  "Millimeterpapier und Handschrift": "Paper mil·limetrat i lletra manuscrita",
+  "sehr eng: Schrift nur {px} Pixel hoch": "molt atapeït: text de només {px} píxels d'alçada",
+  "Ahnentafel: {namen}": "Taula d'antecessors: {namen}"
 }

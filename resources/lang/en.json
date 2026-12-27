@@ -516,5 +516,10 @@
   "Startansicht – beim Öffnen dieser Hauptperson": "Start view – shown when this main person is opened",
   "Als Startansicht verwenden": "Use as start view",
   "Ansicht „{name}“ überschrieben.": "View “{name}” overwritten.",
-  "Ansicht „{name}“ gespeichert.": "View “{name}” saved."
+  "Ansicht „{name}“ gespeichert.": "View “{name}” saved.",
+  "Zeittafel": "Timeline chart",
+  "Jedes Leben ein Balken auf der Zeitachse von oben nach unten, Hochzeiten als Linien, daran die Kinder": "Each life is a bar on the timeline from top to bottom, marriages are lines with the children attached",
+  "Millimeterpapier und Handschrift": "Graph paper and handwriting",
+  "sehr eng: Schrift nur {px} Pixel hoch": "very tight: text only {px} pixels high",
+  "Ahnentafel: {namen}": "Ancestor chart: {namen}"
 }

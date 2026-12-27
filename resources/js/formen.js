@@ -431,9 +431,9 @@ function flaecheLoesen(form, ebenen, namen) {
 }
 
 /** Größte Porträts, die passen, dann der übrige Platz auf die Reihen verteilt. Maße in Einheiten der Form (form.box). */
-export function anordnen(name, eintraege, { namen = true, seiten = false, verhaeltnis = 16 / 9 } = {}) {
+export function anordnen(name, eintraege, { namen = true, seiten = false, verhaeltnis = 16 / 9, ...mehr } = {}) {
   const form = FORMEN[name];
-  if (form.anordnen) return form.anordnen(eintraege, { namen, verhaeltnis, seiten });
+  if (form.anordnen) return form.anordnen(eintraege, { namen, verhaeltnis, seiten, ...mehr });
   const sichtbar = eintraege.filter(e => !e.weg), ebenen = ebenenBilden(sichtbar, form, seiten);
   let bestes = null;
   if (form.flaeche) bestes = flaecheLoesen(form, ebenen, namen);

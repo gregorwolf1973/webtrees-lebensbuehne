@@ -108,7 +108,7 @@ final class LebensbuehneModule extends AbstractModule implements ModuleCustomInt
     use ModuleChartTrait;
     use ModuleGlobalTrait;
 
-    public const string VERSION = '1.16.0';
+    public const string VERSION = '1.17.0';
 
     // Oberflächenwörter des Moduls, die webtrees selbst in viele Sprachen übersetzt (deutscher Schlüssel => englische msgid)
     private const array WEBTREES_WOERTER = [
@@ -267,7 +267,7 @@ final class LebensbuehneModule extends AbstractModule implements ModuleCustomInt
             'three'                                  => $this->assetUrl('vendor/three/three.module.min.js'),
             'three/addons/controls/OrbitControls.js' => $this->assetUrl('vendor/three/OrbitControls.js'),
         ];
-        foreach (['app', 'daten', 'panel', 'klang', 'tiefe', 'text', 'himmel', 'karten', 'video', 'videofenster', 'videovorschlaege', 'musik', 'musikepochen', 'bildwahl', 'formen', 'sonderformen', 'werkstatt'] as $datei) {
+        foreach (['app', 'daten', 'panel', 'klang', 'tiefe', 'text', 'himmel', 'karten', 'video', 'videofenster', 'videovorschlaege', 'musik', 'musikepochen', 'bildwahl', 'formen', 'sonderformen', 'zeittafel', 'werkstatt'] as $datei) {
             $importe['lb/' . $datei . '.js'] = $this->assetUrl('js/' . $datei . '.js');
         }
 
@@ -323,6 +323,7 @@ final class LebensbuehneModule extends AbstractModule implements ModuleCustomInt
             'grenzen'       => (object) $grenzen,
             'zeitgeschehen' => $this->assetUrl('data/zeitgeschehen.json'),
             'sterne'        => $this->assetUrl('data/sterne.json'),
+            'handschrift'   => $this->assetUrl('fonts/ArchitectsDaughter-Regular.ttf'),
             'klaenge'       => route(self::ROUTE_KLANG, ['tree' => $tree->name(), 'datei' => 'liste.json']),
             'klangDatei'    => route(self::ROUTE_KLANG, ['tree' => $tree->name(), 'datei' => 'DATEI']),
             'musik'         => $musik !== null ? route(self::ROUTE_KLANG, ['tree' => $tree->name(), 'datei' => basename($musik)]) : null,

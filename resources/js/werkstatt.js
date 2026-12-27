@@ -4,9 +4,10 @@
 import { t } from 'lb/text.js';
 import { jahreKurz } from 'lb/daten.js';
 import { SONDERFORMEN } from 'lb/sonderformen.js';
+import { ZEITTAFEL } from 'lb/zeittafel.js';
 import { FORMEN, auswahl, anordnen, anordnenFrei, freiEinblenden, freiMassstab, geschwisterVon, paareZusammenfassen, stammAuswahl } from 'lb/formen.js';
 
-Object.assign(FORMEN, SONDERFORMEN);
+Object.assign(FORMEN, { zeittafel: ZEITTAFEL }, SONDERFORMEN);
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const SCHRIFT = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
@@ -579,8 +580,8 @@ function male(g, b, h, plan, stil, bilder, wahl, { schaerfe = 1, zwischen = null
     g.fillRect(0, 0, b, h);
   }
   // unten etwas mehr Rand, dort liegt auf dem Bildschirm meist die Taskleiste
-  const titel = (stil.titel ?? '').trim(), kopf = titel ? h * 0.11 : 0;
-  const rand = h * 0.05, frei = h * 0.08, box = plan.box, rahmen = plan.rahmen ?? 'rund';
+  const titel = plan.eigenerTitel ? '' : (stil.titel ?? '').trim(), kopf = titel ? h * 0.11 : 0;
+  const rand = h * (plan.blatt ?? 0.05), frei = h * (plan.blatt ?? 0.08), box = plan.box, rahmen = plan.rahmen ?? 'rund';
   const m = Math.min((b - 2 * rand) / (box.x1 - box.x0), (h - rand - frei - kopf) / (box.y1 - box.y0)) * massstab;
   const ox = b / 2 - (box.x0 + box.x1) / 2 * m + versatz[0] * m, oy = rand + kopf + (h - rand - frei - kopf) / 2 - (box.y0 + box.y1) / 2 * m + versatz[1] * m;
   const f = ([x, y]) => [ox + x * m, oy + y * m];
@@ -668,7 +669,7 @@ function male(g, b, h, plan, stil, bilder, wahl, { schaerfe = 1, zwischen = null
   if (stil.ranken !== 'aus' && pfade.length) ranken(g, pfade, stil, einheit);
   g.textAlign = 'center';
   g.textBaseline = 'top';
-  for (const q of plan.plaetze) {
+  for (const q of plan.eigenesBild ? [] : plan.plaetze) {   // sonst hat die Form in „hinten“ schon alles gezeichnet
     const [x, y] = f([q.x, q.y]), d = q.d * m, r = d / 2, w = wahl(q.e.p), bild = w.src ? bilder.get(w.src) : null, ton = w.ton || stil.ton;
     const rq = q.rahmen ?? rahmen, schrift = q.schrift ?? plan.schrift ?? grund;
     g.textAlign = 'center';
@@ -1060,7 +1061,15 @@ export class Werkstatt {
     el.addEventListener('pointerdown', ev => { if (!this.kontext.hidden && !this.kontext.contains(ev.target) && ev.target !== this.leinwand) this.kontext.hidden = true; });
     el.addEventListener('click', ev => {
       const form = ev.target.closest('[data-form]')?.dataset.form;
-      if (form) { this.s.form = form; this.geaendert(); }
+      if (form) {
+        this.s.form = form;
+        const anfang = FORMEN[form].anfang;   // Voreinstellung einer Form, nur beim ersten Mal
+        if (anfang && !this.s.anfangJe?.[form]) {
+          Object.assign(this.s, anfang, { anfangJe: { ...this.s.anfangJe, [form]: true } });
+          for (const n of Object.keys(anfang)) this.feld(n).checked = anfang[n];
+        }
+        this.geaendert();
+      }
       const tun = ev.target.closest('[data-tun]')?.dataset.tun;
       if (tun === 'zu') this.zu();
       if (tun === 'szene-speichern') this.szeneSpeichern();
@@ -1145,9 +1154,9 @@ export class Werkstatt {
   geaendert() {
     this.merken();
     const frei = this.s.form === 'frei', form = FORMEN[this.s.form], fmt = this.format();
-    const eintraege = frei ? [] : form.eigeneAuswahl ? stammAuswahl(this.root, this.s) : auswahl(this.root, { ...this.s, partnerAlle: !!form.partnerAlle });
+    const eintraege = frei ? [] : form.eigeneAuswahl ? stammAuswahl(this.root, this.s) : form.auswahl ? form.auswahl(this.root, this.s) : auswahl(this.root, { ...this.s, partnerAlle: !!form.partnerAlle });
     this.plan = frei ? anordnenFrei(this.root, this.freiPlaetze(), this.daten.byId, this.s.freiGroesse)
-      : anordnen(this.s.form, eintraege, { namen: this.s.namen, seiten: this.s.seiten, verhaeltnis: fmt.b / fmt.h });
+      : anordnen(this.s.form, eintraege, { namen: this.s.namen, seiten: this.s.seiten, verhaeltnis: fmt.b / fmt.h, zeit: this.daten.zeit, verziert: this.s.kontur, grundschrift: SCHRIFT });
     this.plan.rahmen = this.s.rahmenJe[this.s.form] ?? this.plan.rahmen ?? 'rund';
     this.feld('rahmen').value = this.plan.rahmen;
     if (frei) this.massstabSetzen(Math.min(this.massstab(), freiMassstab(this.freiPlaetze(), this.s.freiGroesse, this.s.namen)));
@@ -1186,14 +1195,14 @@ export class Werkstatt {
       if (ohneFeld.has(n)) this.feld(n).disabled = true;
       else if (n !== 'jahre') this.feld(n).disabled = false;
     }
-    this.el.querySelector('[data-gruppe="linien"]').hidden = ohneFeld.has('linien');
+    for (const n of ['linien', 'portraets']) this.el.querySelector(`[data-gruppe="${n}"]`).hidden = ohneFeld.has(n);
     this.el.querySelector('.bw-groesse-name').textContent = t(form.groesseName ?? 'Porträtgröße');
     this.el.querySelector('.bw-form-tipp').textContent = t(FORM_TIPPS[this.s.form] ?? form.tipp ?? '');
     this.el.querySelector('.bw-nur-stamm').hidden = !form.eigeneAuswahl;
     this.el.querySelector('.bw-nur-bild').hidden = this.s.grund !== 'bild';
     if (this.s.grund === 'bild') this.grundLaden();
     this.feld('kontur').nextSibling.textContent = ' ' + t(form.zierName ?? (form.baum ? 'Baum zeichnen' : 'Kontur der Form'));
-    if (this.plan.warten) this.plan.warten.then(() => this.malen());
+    if (this.plan.warten) this.plan.warten.then(() => (this.plan.eigenesBild ? this.geaendert() : this.malen()));   // eigene Schrift: neu ausmessen
     for (const p of this.plan.bilderLaden ?? []) this.lade(this.bildVon(p).src);
     this.el.querySelector('.bw-zahl-frei').textContent = t('{n} Personen im Bild', { n: this.anzahl() });
     seiten.disabled = flaeche;
@@ -1201,7 +1210,7 @@ export class Werkstatt {
     seiten.closest('label').hidden = flaeche;   // gilt dort ohnehin immer
     this.liste(eintraege);
     this.melden();
-    for (const q of this.plan.plaetze) this.lade(this.bildVon(q.e.p).src);
+    if (!this.plan.eigenesBild) for (const q of this.plan.plaetze) this.lade(this.bildVon(q.e.p).src);
     this.zusammenfassen();
     this.malen();
   }
@@ -1235,10 +1244,10 @@ export class Werkstatt {
   melden() {
     const n = this.anzahl(), f = this.format(), box = this.plan.box;
     const m = Math.min(f.b * 0.9 / (box.x1 - box.x0), f.h * 0.87 / (box.y1 - box.y0)) * this.massstab();
-    const klein = Math.round(this.plan.kleinstes * m);
+    const text = this.plan.textHoehe, klein = Math.round((text ?? this.plan.kleinstes) * m), eng = klein < (text ? 9 : 40);
     const teil = this.el.querySelector('.bw-zahl');
-    teil.textContent = t('{n} Personen im Bild', { n }) + (klein < 40 ? ' · ' + t('sehr eng: Porträts nur {px} Pixel groß', { px: klein }) : '');
-    teil.classList.toggle('warnung', klein < 40);
+    teil.textContent = t('{n} Personen im Bild', { n }) + (eng ? ' · ' + t(text ? 'sehr eng: Schrift nur {px} Pixel hoch' : 'sehr eng: Porträts nur {px} Pixel groß', { px: klein }) : '');
+    teil.classList.toggle('warnung', eng);
   }
 
   anzahl() {
@@ -1516,7 +1525,8 @@ export class Werkstatt {
   treffer(ev) {
     if (!this.sicht) return null;
     const { ox, oy, m, f, vx, vy } = this.sicht, z = this.ansicht.z, x = (ev.offsetX * f + vx) / z, y = (ev.offsetY * f + vy) / z;
-    return this.plan.plaetze.find(q => Math.hypot(ox + q.x * m - x, oy + q.y * m - y) <= q.d * m / 2) ?? null;
+    return this.plan.plaetze.find(q => (q.balken ? Math.abs(ox + q.x * m - x) <= q.balken.b * m / 2 && y >= oy + q.balken.oben * m && y <= oy + q.balken.unten * m
+      : Math.hypot(ox + q.x * m - x, oy + q.y * m - y) <= q.d * m / 2)) ?? null;
   }
 
   menue(q, x, y) {
@@ -1544,7 +1554,7 @@ export class Werkstatt {
       ${partner.map(x => knopf('paar', x, t('Mit {name} zusammenfassen', { name: x.rufname || x.name.voll }))).join('')}
       ${linien.map(x => knopf('linie', x, t(this.ohneLinie().includes(linienSchluessel(p, x)) ? 'Linie zu {name} einblenden' : 'Linie zu {name} ausblenden', { name: x.rufname || x.name.voll }))).join('')}
       ${zweiter ? knopf('trennen', p, t('Wieder trennen')) : ''}
-      <button role="menuitem" data-k="bild">${esc(t('Bild wählen …'))}</button>
+      ${this.plan.eigenesBild ? '' : `<button role="menuitem" data-k="bild">${esc(t('Bild wählen …'))}</button>`}
       ${q.e.art === 'start' || zweiter ? '' : `<button role="menuitem" data-k="weg">${esc(t('Person ausblenden'))}</button>`}`;
     k.hidden = false;
     k.style.left = `${Math.min(x, innerWidth - k.offsetWidth - 8)}px`;
@@ -1762,7 +1772,7 @@ export class Werkstatt {
       img.src = src;
     });
     const karte = new Map(this.bilder), klein = [], wegen = new Map();
-    for (const q of this.plan.plaetze) {
+    for (const q of this.plan.eigenesBild ? [] : this.plan.plaetze) {
       const w = this.bildVon(q.e.p);
       if (!w.src) continue;
       const alt = wegen.get(w.src) ?? { px: 0, w };
@@ -1777,7 +1787,7 @@ export class Werkstatt {
       }
       if (bild) karte.set(src, bild);
     }));
-    for (const q of this.plan.plaetze) {
+    for (const q of this.plan.eigenesBild ? [] : this.plan.plaetze) {
       const w = this.bildVon(q.e.p), bild = w.src ? karte.get(w.src) : null;
       if (bild && Math.min(bild.naturalWidth, bild.naturalHeight) / (w.z ?? 1) < q.d * m * 0.5) klein.push(q.e.p.rufname || q.e.p.name.voll);
     }
