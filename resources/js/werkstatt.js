@@ -2,7 +2,7 @@
 // 3D-Bühne: Dieselbe Zeichenfunktion malt die Vorschau und das fertige Bild, in jeder Größe genau gleich aufgebaut.
 // Die Einstellungen merkt sich der Browser (localStorage lb-werkstatt).
 import { t } from 'lb/text.js';
-import { jahreKurz } from 'lb/daten.js';
+import { LB, jahreKurz } from 'lb/daten.js';
 import { SONDERFORMEN } from 'lb/sonderformen.js';
 import { ZEITTAFEL } from 'lb/zeittafel.js';
 import { FORMEN, auswahl, anordnen, anordnenFrei, freiEinblenden, freiMassstab, geschwisterVon, paareZusammenfassen, stammAuswahl } from 'lb/formen.js';
@@ -11,7 +11,7 @@ Object.assign(FORMEN, { zeittafel: ZEITTAFEL }, SONDERFORMEN);
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const SCHRIFT = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
-const VORGABE = { form: 'herz', vorfahren: 4, nachkommen: 0, partner: false, geschwister: false, aus: [], mehr: [], portraets: {}, freiJe: {}, freiGroesse: 0.3, ranken: 'aus', rankenSaat: 1, rankenArt: 'ranke', rankenGroesse: 1, rankenFarbe: '', rosenFarbe: '#a51e33', titel: '', stammLinie: 'vater', rahmenJe: {}, groesseJe: {}, paareJe: {}, ohneLinieJe: {}, massstabJe: {}, verschoben: {}, versatzJe: {}, ton: 'farbe', linie: 'mittel',
+const VORGABE = { form: 'herz', vorfahren: 4, nachkommen: 0, partner: false, geschwister: false, aus: [], mehr: [], portraets: {}, freiJe: {}, freiGroesse: 0.3, ranken: 'aus', rankenSaat: 1, rankenArt: 'ranke', rankenGroesse: 1, rankenFarbe: '', rosenFarbe: '#a51e33', titel: '', zeichen: true, spruchLinks: null, spruchRechts: null, stammLinie: 'vater', rahmenJe: {}, groesseJe: {}, paareJe: {}, ohneLinieJe: {}, massstabJe: {}, verschoben: {}, versatzJe: {}, ton: 'farbe', linie: 'mittel',
   linienart: 'geschwungen', linienfarbe: '#d6a24e', kontur: true, seiten: false, namen: true, jahre: true, grund: 'dunkel', format: 'bildschirm',
   grundBild: '', grundName: '', grundArt: 'fuellen', grundGroesse: 1, grundX: 0.5, grundY: 0.5, grundSchleier: 0 };
 const STAERKE = { duenn: 1.2, mittel: 2.4, dick: 5 };     // bei 1080 Pixeln Bildhöhe
@@ -44,7 +44,7 @@ function formate() {
 // Was eine Szene für die ganze Werkstatt festhält; dazu kommt, was je Form und Hauptperson gilt (szeneErstellen)
 const GRUND_REGLER = ['grundGroesse', 'grundX', 'grundY', 'grundSchleier'];
 const SZENEN_WERTE = ['form', 'vorfahren', 'nachkommen', 'partner', 'geschwister', 'seiten', 'aus', 'mehr', 'portraets', 'ton', 'linie', 'linienart', 'linienfarbe',
-  'kontur', 'namen', 'jahre', 'grund', 'format', 'freiGroesse', 'ranken', 'rankenSaat', 'rankenArt', 'rankenGroesse', 'rankenFarbe', 'rosenFarbe', 'titel', 'stammLinie',
+  'kontur', 'namen', 'jahre', 'grund', 'format', 'freiGroesse', 'ranken', 'rankenSaat', 'rankenArt', 'rankenGroesse', 'rankenFarbe', 'rosenFarbe', 'titel', 'zeichen', 'spruchLinks', 'spruchRechts', 'stammLinie',
   'grundBild', 'grundName', 'grundArt', 'grundGroesse', 'grundX', 'grundY', 'grundSchleier'];
 const FORM_NAMEN = { herz: 'Herz', fluegel: 'Flügel', frei: 'Frei', tafel: 'Tafel', eiche: 'Ahnen-Eiche', stamm: 'Stammlinie' };
 const FORM_TIPPS = {
@@ -869,7 +869,12 @@ export class Werkstatt {
           ${wahl('ton', t('Bilder'), [['farbe', t('Farbe')], ['sw', t('Schwarzweiß')], ['sepia', t('Sepia')]])}`)}
         ${gruppe('schrift', t('Beschriftung'), `
           <label class="bw-feld">${esc(t('Überschrift'))}<input name="titel" maxlength="90" autocomplete="off"></label>
-          ${haken('namen', t('Namen'))}${haken('jahre', t('Lebensdaten'))}`)}
+          ${haken('namen', t('Namen'))}${haken('jahre', t('Lebensdaten'))}
+          <div class="bw-nur-zeichen">
+            ${haken('zeichen', t('Zeichen für Todesursachen, mit Legende'))}
+            <label class="bw-feld bw-spruch">${esc(t('Spruch links oben'))}<textarea name="spruchLinks" rows="3" maxlength="200"></textarea></label>
+            <label class="bw-feld bw-spruch">${esc(t('Spruch rechts oben'))}<textarea name="spruchRechts" rows="3" maxlength="200"></textarea></label>
+          </div>`)}
         ${gruppe('linien', t('Linien und Ranken'), `
           ${wahl('linie', t('Verbindungslinien'), [['duenn', t('dünn')], ['mittel', t('mittel')], ['dick', t('dick')]])}
           ${wahl('linienart', t('Linienform'), [['geschwungen', t('geschwungen')], ['gerade', t('gerade')]])}
@@ -1116,6 +1121,9 @@ export class Werkstatt {
     });
   }
 
+  /** Spruch einer Ecke: was hier eingetragen ist, sonst der Spruch der Installation (data/lebensbuehne/sprueche.json) */
+  spruch(seite) { return this.s[`spruch${seite}`] ?? LB.sprueche?.[seite.toLowerCase()] ?? ''; }
+
   oeffne(root) {
     if (!this.el) this.baue();
     this.root = root;
@@ -1123,7 +1131,8 @@ export class Werkstatt {
     for (const n of ['vorfahren', 'nachkommen', 'ranken', 'rankenArt', 'rankenGroesse', 'ton', 'linie', 'linienart', 'linienfarbe', 'grund', 'format', 'stammLinie', 'titel']) this.feld(n).value = this.s[n] ?? '';
     this.grundFelder();
     this.feld('titel').placeholder = root.name.nachname ? t('z. B. Stammbaum der Familie {name}', { name: root.name.nachname }) : '';
-    for (const n of ['partner', 'geschwister', 'seiten', 'kontur', 'namen', 'jahre']) this.feld(n).checked = this.s[n];
+    for (const n of ['partner', 'geschwister', 'seiten', 'kontur', 'namen', 'jahre', 'zeichen']) this.feld(n).checked = this.s[n];
+    for (const s of ['Links', 'Rechts']) this.feld(`spruch${s}`).value = this.spruch(s);
     if (!this.feld('format').value) this.feld('format').value = this.s.format = VORGABE.format;
     this.el.hidden = false;
     this.el.focus();
@@ -1156,7 +1165,7 @@ export class Werkstatt {
     const frei = this.s.form === 'frei', form = FORMEN[this.s.form], fmt = this.format();
     const eintraege = frei ? [] : form.eigeneAuswahl ? stammAuswahl(this.root, this.s) : form.auswahl ? form.auswahl(this.root, this.s) : auswahl(this.root, { ...this.s, partnerAlle: !!form.partnerAlle });
     this.plan = frei ? anordnenFrei(this.root, this.freiPlaetze(), this.daten.byId, this.s.freiGroesse)
-      : anordnen(this.s.form, eintraege, { namen: this.s.namen, seiten: this.s.seiten, verhaeltnis: fmt.b / fmt.h, zeit: this.daten.zeit, verziert: this.s.kontur, grundschrift: SCHRIFT });
+      : anordnen(this.s.form, eintraege, { namen: this.s.namen, seiten: this.s.seiten, verhaeltnis: fmt.b / fmt.h, zeit: this.daten.zeit, verziert: this.s.kontur, grundschrift: SCHRIFT, zeichen: this.s.zeichen, sprueche: ['Links', 'Rechts'].map(s => this.spruch(s)) });
     this.plan.rahmen = this.s.rahmenJe[this.s.form] ?? this.plan.rahmen ?? 'rund';
     this.feld('rahmen').value = this.plan.rahmen;
     if (frei) this.massstabSetzen(Math.min(this.massstab(), freiMassstab(this.freiPlaetze(), this.s.freiGroesse, this.s.namen)));
@@ -1199,6 +1208,7 @@ export class Werkstatt {
     this.el.querySelector('.bw-groesse-name').textContent = t(form.groesseName ?? 'Porträtgröße');
     this.el.querySelector('.bw-form-tipp').textContent = t(FORM_TIPPS[this.s.form] ?? form.tipp ?? '');
     this.el.querySelector('.bw-nur-stamm').hidden = !form.eigeneAuswahl;
+    this.el.querySelector('.bw-nur-zeichen').hidden = !form.zeichen;
     this.el.querySelector('.bw-nur-bild').hidden = this.s.grund !== 'bild';
     if (this.s.grund === 'bild') this.grundLaden();
     this.feld('kontur').nextSibling.textContent = ' ' + t(form.zierName ?? (form.baum ? 'Baum zeichnen' : 'Kontur der Form'));

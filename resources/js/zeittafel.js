@@ -2,7 +2,7 @@
 // oben nach unten, jede Person ist ein Balken von der Geburt bis zum Tod, Hochzeiten sind waagrechte Linien, an denen die Kinder
 // hängen. Direkte Vorfahren sind breit und farbig, ihre Geschwister schmal. Maße in Einheiten: 1 = Breite eines breiten Balkens.
 import { t } from 'lb/text.js';
-import { LB, JETZT, zeitFuerAnsicht } from 'lb/daten.js';
+import { LB, JETZT, zeitFuerAnsicht, passtZeitgeschehen } from 'lb/daten.js';
 
 const BREIT = 1, SCHMAL = 0.5, LUFT = 0.17;
 const JAHR_MIN = 0.11;           // so viel Höhe braucht ein Jahr mindestens, damit Name und Beruf in ein Leben passen
@@ -69,16 +69,8 @@ export function zeittafelAuswahl(root, { vorfahren = 0, geschwister = false, aus
 }
 
 /** Lebensspanne: fehlt ein Datum, bleibt der Balken an dieser Seite offen */
-// Geburtsjahr unbekannt: die Schätzung aus den Daten, aber nicht vor den eigenen Eltern und nicht nach Tod oder erstem Kind
-function geborenUm(p) {
-  if (p.geburt != null) return p.geburt;
-  const eltern = [p.vaterP, p.mutterP].filter(x => x?.geburt != null).map(x => x.geburt);
-  const spaet = Math.min(p.tod ?? Infinity, p.mutterP?.tod ?? Infinity, (p.vaterP?.tod ?? Infinity) + 1, ...(p.kinderP ?? []).filter(c => c.geburt != null).map(c => c.geburt - 16));
-  const frueh = eltern.length ? Math.max(...eltern) + 16 : -Infinity;
-  return p.jahrE >= frueh && p.jahrE <= spaet ? p.jahrE : Math.min(Math.max(p.jahrE, frueh + 12), spaet);
-}
 function leben(p) {
-  const von = geborenUm(p), verstorben = (p.ereignisse ?? []).some(e => e.art === 'DEAT' || e.art === 'BURI');
+  const von = p.geburt ?? p.jahrE, verstorben = (p.ereignisse ?? []).some(e => e.art === 'DEAT' || e.art === 'BURI');
   if (p.tod != null) return { von, bis: Math.max(p.tod, von + 0.4), geburt: p.geburt, tod: p.tod };
   if (von > JETZT - 100 && !verstorben) return { von, bis: JETZT, geburt: p.geburt, tod: null };
   return { von, bis: Math.min(JETZT, von + 60), geburt: p.geburt, tod: null };
@@ -111,6 +103,59 @@ function hochzeit(a, b) {
   const alle = (a.ereignisse ?? []).filter(e => e.art === 'MARR');
   return alle.find(e => b && e.wert === b.name.voll) ?? (alle.length === 1 && (a.partnerP ?? []).length < 2 ? alle[0] : null);
 }
+
+/** Aus- und Einwanderungen mit Jahr. Der Ort ist das Ziel; steht bei der Auswanderung der alte Wohnort, zählt „nach …“ im Eintrag,
+ *  sonst der Name des Ereignisses. */
+function wege(p) {
+  const liste = [], alle = p.ereignisse ?? [];
+  for (const e of alle) {
+    if ((e.art !== 'EMIG' && e.art !== 'IMMI') || !e.jahr) continue;
+    const ort = kurzOrt(e), alt = e.art === 'EMIG' && alle.some(x => x !== e && x.ort && kurzOrt(x) === ort && (x.art === 'BIRT' || x.art === 'CHR' || (x.jahr && x.jahr < e.jahr)));
+    const nach = /(?:^|\s)(?:nach|to|naar|cap a)\s+([^,;(]+)/i.exec(String(e.wert ?? ''))?.[1].trim();
+    const weg = { jahr: e.jahr, ort: (alt || !ort ? nach : ort) || e.titel || '' }, vor = liste.at(-1);
+    if (vor && weg.jahr - vor.jahr <= 1) liste.pop();   // Aus- und Einwanderung derselben Reise
+    liste.push(weg);
+  }
+  return liste;
+}
+
+// --- Todeszeichen ----------------------------------------------------------------------------------------------------
+// Unter dem Balken hängt ein Zeichen für die Todesursache. Die ersten sechzehn stehen so auf der Vorlage, die übrigen sind ergänzt.
+// Strichzüge und Punkte in einem Kästchen: x von -1 bis 1, y von 0 (am Balken) bis 2.
+const bogen = (x, y, rx, ry, von, bis) => Array.from({ length: 13 }, (_, i) => { const w = (von + (bis - von) * i / 12) * Math.PI; return [x + rx * Math.cos(w), y + ry * Math.sin(w)]; });
+const stiel = bis => [[0, 0], [0, bis]], wanne = [[-0.8, 0.1], [-0.8, 1], [0.8, 1], [0.8, 0.1]];
+const TODE = [
+  { name: 'Altersschwäche', muster: /alters|old age|senil|ouderdom|vellesa/i, zuege: [stiel(1.9), [[-0.75, 1], [0.75, 1]]] },
+  { name: 'Kinderkrankheit (Fraisen)', muster: /kinderkrank|frais|gichter|krämpfe|convuls|stuipen/i, zuege: [wanne], punkte: [[0, 1.6]] },
+  { name: 'Bräune (Diphtherie)', muster: /bräune|d[iy]ph?th?er|croup|kroep/i, zuege: [wanne], punkte: [[-0.4, 1.6], [0.4, 1.6]] },
+  { name: 'Scharlach', muster: /scharlach|scarlet|roodvonk|escarlat/i, zuege: [wanne], punkte: [[-0.45, 1.45], [0.45, 1.45], [0, 1.9]] },
+  { name: 'Typhus', muster: /typh|tyfus|tifus|nervenfieber/i, zuege: [stiel(0.7), [...bogen(0, 1.05, 0.45, 0.35, -0.1, -1.5), ...bogen(0, 1.68, 0.45, 0.32, -0.5, 0.9)]] },
+  { name: 'Tuberkulose', muster: /\btbc?\b|tuber[ck]|schwindsucht|auszehrung|consumption|\btering|phthis|\btisi/i, zuege: [stiel(0.8), bogen(0, 1.3, 0.48, 0.48, -0.5, 1.5)] },
+  { name: 'Lungenentzündung', muster: /lungenentz|pneumon|longontsteking|pulmonia/i, zuege: [stiel(0.8), bogen(0, 1.3, 0.48, 0.48, -0.5, 1.5), [[-1, 1.45], [1, 1.45]]] },
+  { name: 'Wassersucht', muster: /wassersucht|dropsy|waterzucht|h[iy]drop/i, zuege: [stiel(1.8), bogen(0, 1.1, 0.8, 0.7, 1, 0)] },
+  { name: 'Krebs', muster: /krebs|kar[cz]inom|tumou?r|geschwulst|leuk[äa]?e?mi|cancer|kanker|càncer/i, zuege: [stiel(1.5), [[-0.85, 1.65], [0.35, 1.45]]] },
+  { name: 'Myom', muster: /(?:geschwulst.*)?(?:my|mi)om|fibroid/i, zuege: [stiel(1.75), bogen(0, 1.35, 0.6, 0.4, -0.5, 0.5)] },
+  { name: 'Asthma', muster: /asthma|astma|engbrüst|c\.?o\.?p\.?d|emphysem/i, zuege: [stiel(0.8), bogen(0, 1.7, 0.85, 0.9, 1, 2)], punkte: [[0, 1.6]] },
+  { name: 'Herzleiden', muster: /herz|heart|cardiac|hart(?:aanval|falen|kwaal|infarct)|infar[ck]t|del cor/i, zuege: [stiel(1.35), bogen(-0.42, 1.35, 0.42, 0.55, 2, 1), bogen(0.42, 1.35, 0.42, 0.55, 1, 2), [[-0.84, 1.35], [-0.84, 1.85]], [[0.84, 1.35], [0.84, 1.85]]] },
+  { name: 'gefallen', muster: /gefallen|heldentod|kriegstod|killed in action|gesneuveld|mort en combat/i, zuege: [stiel(0.95), [[-0.85, 0.95], [0.85, 0.95]], [[-0.65, 1.85], [0, 0.95], [0.65, 1.85]]] },
+  { name: 'Unfall', muster: /unfall|verunglückt|accident|ongeluk|ongeval|ertrunken|drown|verdronken|erstickt|abgestürzt/i, zuege: [stiel(0.95), [[-0.75, 1.85], [0, 0.95], [0.75, 1.85]]] },
+  { name: 'Totschlag', muster: /erschlagen|to[td]schlag|ermordet|\bmord|murder|vermoord|doodslag|assassin/i, zuege: [stiel(0.95), [[-0.75, 1.85], [0, 0.95], [0.75, 1.85]]], punkte: [[0, 1.75]] },
+  { name: 'Engelmacherei', muster: /engelmacher|abtreibung|abortion|abortus|avortament/i, zuege: [stiel(1.7), [[-1, 1.75], [-0.5, 1.15], [0, 1.7], [0.5, 1.15], [1, 1.75]]] },
+  { name: 'Deportation, Lager', muster: /deport|verschlepp|zwangsarbeit|arbeitslager|konzentrationslager|concentration camp|concentratiekamp|gulag|holocaust/i, zuege: [stiel(0.75), [[-0.75, 1.85], [-0.75, 0.75], [0.75, 0.75], [0.75, 1.85]]] },
+  { name: 'Schlaganfall, Kreislauf', muster: /schlaganfall|hirnschlag|schlagflu|hirnblutung|apople|stroke|beroerte|arterioskler|kreislauf|ictus/i, zuege: [stiel(0.95), bogen(0, 1.85, 0.8, 0.6, 1, 2)] },
+  { name: 'Seuche (Cholera, Pocken, Grippe …)', muster: /[ck]h?olera|\bruhr|d[iy]sent|\bpest\b|plague|pocken|blattern|smallpox|pokken|verola|grippe?\b|influenza|\bflu\b|griep/i, zuege: [stiel(1.05)], punkte: [[-0.6, 1.5], [0, 1.5], [0.6, 1.5]] },
+  { name: 'Kindbett', muster: /wochenbett|kindbett|child ?b(?:irth|ed)|puerper|kraambed/i, zuege: [stiel(0.6), bogen(0, 0.95, 0.85, 0.9, 1, 0)], punkte: [[0, 1.25]] },
+];
+const TOD_ANDERS = { name: 'andere Ursache', zuege: [stiel(0.75), [[-0.65, 0.75], [0.65, 0.75], [0, 1.8], [-0.65, 0.75]]] };
+/** Zeichen zur Todesursache, sonst null; stehen mehrere Ursachen da, zählt die erste */
+function todeszeichen(p) {
+  const ursache = String((p.ereignisse ?? []).find(e => e.art === 'DEAT' && e.ursache)?.ursache ?? '').trim();
+  if (!ursache || /^\W*(?:un(?:be)?kannt|unknown|onbekend|desconegu\w+|nicht bekannt)?\W*$/i.test(ursache)) return null;
+  let bestes = TOD_ANDERS, stelle = Infinity;
+  for (const z of TODE) { const i = ursache.search(z.muster); if (i >= 0 && i <= stelle) { stelle = i; bestes = z; } }
+  return bestes;
+}
+const ZEICHEN = { breit: 0.21, schmal: 0.15 };   // halbe Breite; so hoch wie breit
 
 // --- Anordnung -------------------------------------------------------------------------------------------------------
 const auf = (a, b) => a.geburt - b.geburt, ab = (a, b) => b.geburt - a.geburt;
@@ -175,15 +220,22 @@ function beschriften(q, sy, schrift) {
   if (!q.name) {   // zu kurzes Leben: der Name mit den Jahren unter dem Balken
     const jahre = l.geburt == null && l.tod != null ? `† ${l.tod}` : [...new Set([l.geburt, l.tod].filter(x => x != null))].join('–'), text = [vorname(p), jahre].filter(Boolean).join(' ');
     q.name = { text, gr: 0.25, lang: mass(text, 0.25, schrift), darunter: true };
-    q.textAb = (l.bis - l.von) * sy + 0.14;
+    q.textAb = (l.bis - l.von) * sy + 0.14 + (q.fuss ?? 0);
   }
   q.textBis = l.von + (q.textAb + q.name.lang) / sy;
 }
 
-function anordnen(eintraege, { verhaeltnis = 16 / 9, zeit = [], verziert = true, grundschrift = 'serif' } = {}) {
+function anordnen(eintraege, { verhaeltnis = 16 / 9, zeit = [], verziert = true, grundschrift = 'serif', zeichen = true, sprueche = [] } = {}) {
   const warten = verziert ? handschrift() : null, schrift = !verziert ? grundschrift : handFertig ? `"${HAND}", sans-serif` : 'sans-serif';
   const sichtbar = eintraege.filter(e => !e.weg), start = sichtbar.find(e => e.art === 'start');
   const plaetze = reihe(sichtbar, start).map(e => ({ e, x: 0, y: 0, d: 1, breit: e.art !== 'geschwister', b: e.art !== 'geschwister' ? BREIT : SCHMAL, leben: leben(e.p) }));
+  for (const q of plaetze) {
+    q.wege = wege(q.e.p).filter(w => w.jahr > q.leben.von && w.jahr < q.leben.bis);
+    q.zeichen = zeichen ? todeszeichen(q.e.p) : null;
+    q.fuss = q.zeichen ? 2 * (q.breit ? ZEICHEN.breit : ZEICHEN.schmal) + 0.06 : 0;
+  }
+  const spruch = sprueche.map(s => String(s ?? '').split('\n').map(x => x.trim()).filter(Boolean));
+  const KOPFHOCH = Math.max(KOPF, 0.5 + Math.max(...spruch.map(z => z.length), 0) * SPRUCH_ZEILE);
   const familien = familienVon(plaetze), nr = new Map(plaetze.map((q, i) => [q, i])), n = plaetze.length;
   const frueh = Math.min(...plaetze.map(q => q.leben.von), ...familien.map(f => f.jahr));
   const anfang = Math.floor((frueh - 4) / 10) * 10, ende = Math.max(JETZT, ...plaetze.map(q => q.leben.bis)) + 3, jahre = ende - anfang;
@@ -198,10 +250,10 @@ function anordnen(eintraege, { verhaeltnis = 16 / 9, zeit = [], verziert = true,
     }
     if (f.vater && f.mutter) setze(f.vater, f.mutter, 2.6);
   }
-  let sy = 0.2, breite = 1, gross = 1;
-  for (let runde = 0; runde < 5; runde++) {
+  let sy = 0.2, breite = 1, gross = 1, legende = null, streifen = 0;
+  const einpassen = () => { for (let runde = 0; runde < 5; runde++) {
     for (const q of plaetze) beschriften(q, sy, schrift);
-    const luft = 0.15 / sy, von = plaetze.map(q => (q.ab ?? q.leben.von) - luft), bis = plaetze.map(q => Math.max(q.leben.bis, q.textBis) + luft);
+    const luft = 0.15 / sy, von = plaetze.map(q => (q.ab ?? q.leben.von) - luft), bis = plaetze.map(q => Math.max(q.leben.bis + q.fuss / sy, q.textBis) + luft);
     const noetig = (i, j) => Math.max(von[i] < bis[j] && von[j] < bis[i] ? (plaetze[i].b + plaetze[j].b) / 2 + LUFT : 0, eng.get(i * n + j) ?? 0);
     // einmal alles so weit links wie möglich, einmal so weit rechts; die Mitte daraus hält alle Abstände ein
     const links = new Array(n).fill(0), rechts = new Array(n).fill(0);
@@ -209,22 +261,41 @@ function anordnen(eintraege, { verhaeltnis = 16 / 9, zeit = [], verziert = true,
     const ganz = Math.max(...links);
     for (let i = n - 1; i >= 0; i--) { rechts[i] = ganz; for (let j = i + 1; j < n; j++) rechts[i] = Math.min(rechts[i], rechts[j] - noetig(i, j)); }
     gross = Math.max(1, Math.min(GROSS_BIS, ganz / GROSS_AB));
-    const mindest = raum * (jahre * JAHR_MIN + KOPF * gross + FUSS) - 2 * RAND * gross - BREIT, dehnen = ganz > 0 ? Math.max(1, mindest / ganz) : 1;
+    const mindest = raum * (jahre * JAHR_MIN + KOPFHOCH * gross + FUSS + streifen) - 2 * RAND * gross - BREIT, dehnen = ganz > 0 ? Math.max(1, mindest / ganz) : 1;
     plaetze.forEach((q, i) => { q.x = (links[i] + rechts[i]) / 2 * dehnen; });
     breite = Math.max(mindest, ganz) + BREIT + 2 * RAND * gross;
-    sy = (breite / raum - KOPF * gross - FUSS) / jahre;
-  }
+    sy = (breite / raum - KOPFHOCH * gross - FUSS - streifen) / jahre;
+  } };
+  einpassen();
   const Y = j => (j - anfang) * sy;
-  for (const q of plaetze) {
-    beschriften(q, sy, schrift);
-    q.balken = { b: q.b, oben: Y(q.leben.von), unten: Y(q.leben.bis) };
-    q.y = (q.balken.oben + q.balken.unten) / 2;
+  let box;
+  const setzen = () => {
+    for (const q of plaetze) {
+      beschriften(q, sy, schrift);
+      q.balken = { b: q.b, oben: Y(q.leben.von), unten: Y(q.leben.bis) };
+      q.y = (q.balken.oben + q.balken.unten) / 2;
+    }
+    const mitte = (Math.min(...plaetze.map(q => q.x)) + Math.max(...plaetze.map(q => q.x))) / 2;
+    box = { x0: mitte - breite / 2, y0: -KOPFHOCH * gross, x1: mitte + breite / 2, y1: Y(ende) + FUSS + streifen };
+  };
+  setzen();
+  // Legende wie auf der Vorlage unten in eine freie Ecke; ist keine frei, bekommt sie einen eigenen Streifen
+  const eintrag = legendeVon(plaetze, schrift);
+  if (eintrag.length) {
+    legende = legendeInEcke(eintrag, { plaetze, familien, box, Y, gross });
+    if (!legende) {
+      const reihen = legendeInReihen(eintrag, breite - 3 * RAND * gross, gross);
+      streifen = reihen.hoch;
+      einpassen();
+      setzen();
+      legende = { ...reihen, x: box.x0 + 1.5 * RAND * gross, y: box.y1 - streifen };
+    }
   }
-  const mitte = (Math.min(...plaetze.map(q => q.x)) + Math.max(...plaetze.map(q => q.x))) / 2;
-  const box = { x0: mitte - breite / 2, y0: -KOPF * gross, x1: mitte + breite / 2, y1: Y(ende) + FUSS };
-  const ereignisse = zeitFuerAnsicht(plaetze.filter(q => q.breit).map(q => q.e.p), zeit).filter(z => z.jahr >= anfang + 4 && z.jahr <= JETZT);
+  // nur, was einer der Vorfahren miterlebt haben kann: passende Gegend und damals am Leben
+  const ahnen = plaetze.filter(q => q.breit).map(q => q.e.p), erlebt = z => ahnen.some(p => (z.bis ?? z.jahr) >= p.jahrE && z.jahr <= p.ende && passtZeitgeschehen(z, p));
+  const ereignisse = zeitFuerAnsicht(ahnen, zeit.filter(z => z.jahr >= anfang + 4 && z.jahr <= JETZT && erlebt(z)));
   return { plaetze, kanten: [], familien: [], box, kontur: [], kleinstes: 1, ohnePaare: true, eigenesBild: true, eigenerTitel: true, blatt: BLATT, textHoehe: 0.22, warten,
-    hinten: k => malen(k, { plaetze, familien, box, Y, sy, anfang, ende, ereignisse, start, gross }) };
+    hinten: k => malen(k, { plaetze, familien, box, Y, sy, anfang, ende, ereignisse, start, gross, legende, spruch }) };
 }
 
 // --- Zeichnen --------------------------------------------------------------------------------------------------------
@@ -240,7 +311,47 @@ function luecken(kaesten, x1, x2, y1, y2) {
   return frei;
 }
 
-function malen(k, { plaetze, familien, box, Y, sy, anfang, ende, ereignisse, start, gross }) {
+const SPRUCH_GROSS = 0.5, SPRUCH_ZEILE = 0.64, LEGENDE_GROSS = 0.34, LEGENDE_ZEILE = 0.56;
+/** Einträge der Legende: nur Zeichen, die im Bild vorkommen */
+function legendeVon(plaetze, schrift) {
+  const da = new Set(plaetze.map(q => q.zeichen).filter(Boolean)), liste = [...TODE, TOD_ANDERS].filter(z => da.has(z)).map(z => ({ zeichen: z, text: t(z.name) }));
+  if (plaetze.some(q => q.wege.length)) liste.push({ weg: true, text: t('Aus- und Einwanderung') });
+  return liste.map(e => ({ ...e, lang: mass(e.text, LEGENDE_GROSS, schrift) }));
+}
+/** Als Spalten in der linken oder rechten unteren Ecke, wenn dort kein Balken und keine Linie liegt; sonst null */
+function legendeInEcke(eintrag, { plaetze, familien, box, Y, gross }) {
+  const m = Math.min(1.8, gross), zeile = LEGENDE_ZEILE * m, belegt = [];
+  for (const q of plaetze) belegt.push([q.x - q.b / 2, q.balken.oben, q.x + q.b / 2, Math.max(q.balken.unten + q.fuss, Y(q.textBis))]);
+  for (const f of familien) {
+    const alle = [f.vater, f.mutter, ...f.kinder].filter(Boolean), xs = alle.map(q => q.x);
+    belegt.push([Math.min(...xs), Y(f.jahr) - 0.5, Math.max(...xs), Y(f.jahr)]);
+    for (const q of f.kinder) belegt.push([q.x, Y(f.jahr), q.x, q.balken.oben]);
+  }
+  for (const spalten of [1, 2, 3]) {
+    const je = Math.ceil(eintrag.length / spalten), breit = [];
+    for (let i = 0; i < eintrag.length; i += je) breit.push((0.85 + Math.max(...eintrag.slice(i, i + je).map(e => e.lang))) * m + 0.4 * m);
+    const b = breit.reduce((x, y) => x + y, 0), h = je * zeile, y = box.y1 - 0.3 - h;
+    for (const x of [box.x0 + 1.35 * gross, box.x1 - 1.35 * gross - b]) {
+      if (belegt.some(([x0, y0, x1, y1]) => x0 < x + b + 0.2 && x1 > x - 0.2 && y0 < y + h && y1 > y - 0.3)) continue;
+      return { x, y, b, h, m, plaetze: eintrag.map((e, i) => ({ ...e, x: breit.slice(0, Math.floor(i / je)).reduce((s, w) => s + w, 0), y: (i % je + 0.5) * zeile })) };
+    }
+  }
+  return null;
+}
+/** Nebeneinander in so vielen Reihen wie nötig */
+function legendeInReihen(eintrag, platz, gross) {
+  const m = Math.min(1.8, gross), zeile = LEGENDE_ZEILE * m, liste = [];
+  let x = 0, y = 0;
+  for (const e of eintrag) {
+    const b = (0.85 + e.lang + 0.5) * m;
+    if (x && x + b > platz) { x = 0; y++; }
+    liste.push({ ...e, x, y: (y + 0.5) * zeile });
+    x += b;
+  }
+  return { b: platz, h: (y + 1) * zeile, hoch: (y + 1) * zeile + 0.2, m, plaetze: liste };
+}
+
+function malen(k, { plaetze, familien, box, Y, sy, anfang, ende, ereignisse, start, gross, legende, spruch }) {
   const { g, f, m } = k, papier = k.verziert;
   const F = papier ? PAPIER : { grund: k.grund.innen ?? k.grund.leer, tinte: k.grund.text, blei: k.grund.text2, mann: '205, 105, 95', frau: '90, 150, 205',
     titel: k.grund.text, gruen: k.stil.linienfarbe, blau: k.grund.text2, netz: '128, 128, 128' };
@@ -257,6 +368,21 @@ function malen(k, { plaetze, familien, box, Y, sy, anfang, ende, ereignisse, sta
     g.strokeText(text, x, y);
   };
   const strich = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+  const malZeichen = (z, x, y, halb) => {   // hängt mit der Oberkante bei y
+    g.strokeStyle = g.fillStyle = F.tinte;
+    g.lineWidth = Math.max(0.9, halb * 0.24);
+    g.lineCap = g.lineJoin = 'round';
+    for (const zug of z.zuege) { g.beginPath(); zug.forEach(([u, v], i) => g[i ? 'lineTo' : 'moveTo'](x + u * halb, y + v * halb)); g.stroke(); }
+    for (const [u, v] of z.punkte ?? []) { g.beginPath(); g.arc(x + u * halb, y + v * halb, halb * 0.17, 0, 2 * Math.PI); g.fill(); }
+    g.lineCap = 'butt';
+  };
+  const malWeg = (x1, x2, y) => {   // blaue Strichpunktlinie
+    g.strokeStyle = F.blau;
+    g.lineWidth = Math.max(0.9, px(0.045));
+    g.setLineDash([px(0.2), px(0.07), px(0.05), px(0.07)]);
+    strich(x1, y, x2, y);
+    g.setLineDash([]);
+  };
   g.lineCap = 'butt';
   if (papier) {
     const v = g.createRadialGradient(k.b / 2, k.h / 2, k.h * 0.45, k.b / 2, k.h / 2, Math.hypot(k.b, k.h) / 2);
@@ -270,6 +396,8 @@ function malen(k, { plaetze, familien, box, Y, sy, anfang, ende, ereignisse, sta
   const linien = [], balken = [], schilder = [], links = X(box.x0), rechts = X(box.x1);
   // Namen unter kurzen Balken: dort setzt die Linie aus
   const unterschriften = plaetze.filter(q => q.name.darunter).map(q => ({ x: X(q.x) - px(0.17), y: YP(q.leben.von) + px(q.textAb - 0.05), b: px(0.34), h: px(q.name.lang + 0.1) }));
+  for (const q of plaetze) if (q.zeichen) unterschriften.push({ x: X(q.x) - px(0.25), y: YP(q.leben.bis), b: px(0.5), h: px(q.fuss) });
+  const tafel = legende && { x: X(box.x0) + px(legende.x - box.x0 - 0.15), y: f([0, legende.y])[1] - px(0.1), b: px(legende.b + 0.3), h: px(legende.h + 0.2) };
   g.strokeStyle = F.tinte;
   for (const fam of familien) {
     const y = fam.y = YP(fam.jahr), xs = [fam.vater, fam.mutter, ...fam.kinder].filter(Boolean).map(q => X(q.x));
@@ -313,7 +441,7 @@ function malen(k, { plaetze, familien, box, Y, sy, anfang, ende, ereignisse, sta
     g.strokeStyle = F.blei;
     g.globalAlpha = 0.55;
     g.lineWidth = Math.max(0.8, px(0.022));
-    for (const [a, b] of luecken(kasten, links + px(1.05 * gross), rechts - px(1.05 * gross), y, y)) strich(a, y, b, y);
+    for (const [a, b] of luecken(tafel ? [...kasten, tafel] : kasten, links + px(1.05 * gross), rechts - px(1.05 * gross), y, y)) strich(a, y, b, y);
     g.globalAlpha = 1;
     satz(0.46 * gross);
     g.fillStyle = F.tinte;
@@ -327,7 +455,8 @@ function malen(k, { plaetze, familien, box, Y, sy, anfang, ende, ereignisse, sta
   // 4. Balken: Farbe wie mit Buntstift, Umriss, Schrift
   for (const { q, x, y, b, h } of kasten) {
     const l = q.leben, farbe = q.e.p.geschlecht === 'M' ? F.mann : q.e.p.geschlecht === 'F' ? F.frau : null, kraft = q.breit ? 1 : 0.55;
-    balken.push({ x: x - px(0.08), y: y - px(0.05), b: b + px(0.16), h: Math.max(h, YP(q.textBis) - y) + px(0.15) });
+    balken.push({ x: x - px(0.08), y: y - px(0.05), b: b + px(0.16), h: Math.max(h + px(q.fuss), YP(q.textBis) - y) + px(0.15) });
+    if (q.zeichen) malZeichen(q.zeichen, x + b / 2, y + h, px(q.breit ? ZEICHEN.breit : ZEICHEN.schmal));
     if (farbe) {
       g.fillStyle = `rgba(${farbe}, ${(papier ? 0.2 : 0.32) * kraft})`;
       g.fillRect(x, y, b, h);
@@ -372,6 +501,19 @@ function malen(k, { plaetze, familien, box, Y, sy, anfang, ende, ereignisse, sta
       g.restore();
     };
     gedreht(q.name.text, q.name.gr, q.breit && !q.name.darunter ? 0.2 : 0, q.textAb);
+    // Umzüge: Linie quer über den Balken, darunter in Blau der neue Ort, wenn er noch Platz hat
+    const [von, bis] = q.orte ?? [];
+    let frei = q.breit ? 0.98 + (von ? von.lang + 0.15 : 0) : q.textAb + q.name.lang + 0.15;
+    const schluss = h / m - (l.tod != null ? (q.breit ? 0.48 : 0.3) : 0.12) - (bis ? bis.lang + 0.15 : 0);
+    for (const w of q.wege) {
+      const ab = (w.jahr - l.von) * sy, gr = q.breit ? 0.3 : 0.26, lang = mass(w.ort, gr, schrift), wo = Math.max(ab + 0.12, frei);
+      malWeg(x - px(q.breit ? 0.15 : 0.08), x + b + px(q.breit ? 0.15 : 0.08), y + px(ab));
+      if (!w.ort || q.name.darunter || wo + lang > schluss) continue;
+      g.fillStyle = F.blau;
+      gedreht(w.ort, gr, q.breit ? -0.25 : 0, wo);
+      g.fillStyle = F.tinte;
+      frei = wo + lang + 0.15;
+    }
     if (!q.breit) continue;
     if (h > px(0.9)) {
       satz(0.32);
@@ -381,7 +523,6 @@ function malen(k, { plaetze, familien, box, Y, sy, anfang, ende, ereignisse, sta
       schreibe(String(q.e.sosa), x + b / 2 - px(0.25), y + px(0.53), 0.32, 0.06);
       g.fillStyle = F.tinte;
     }
-    const [von, bis] = q.orte;
     if (von) gedreht(von.text, von.gr, -0.25, 0.98);
     if (bis) gedreht(bis.text, bis.gr, -0.25, h / m - (l.tod != null ? 0.48 : 0.12) - bis.lang);
   }
@@ -409,6 +550,22 @@ function malen(k, { plaetze, familien, box, Y, sy, anfang, ende, ereignisse, sta
     schilder.push({ x: x - w / 2, y: fam.y - px(0.45), b: w, h: px(0.45) });
   }
 
+  // Legende der Zeichen
+  if (legende) {
+    schilder.push(tafel);
+    const x0 = X(box.x0) + px(legende.x - box.x0), y0 = f([0, legende.y])[1], u = legende.m;
+    for (const e of legende.plaetze) {
+      const x = x0 + px(e.x), y = y0 + px(e.y);
+      if (e.weg) malWeg(x - px(0.05 * u), x + px(0.55 * u), y);
+      else malZeichen(e.zeichen, x + px(0.25 * u), y - px(0.2 * u), px(0.2 * u));
+      satz(LEGENDE_GROSS * u);
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.fillStyle = e.weg ? F.blau : F.tinte;
+      schreibe(e.text, x + px(0.75 * u), y, LEGENDE_GROSS * u);
+    }
+  }
+
   // 6. Zeitgeschehen in die freien Stellen beim jeweiligen Jahr: Eigenes und Regionales grün, Europa und Welt blau
   const rang = z => (z.eigen ? 0 : z.regionen.some(r => r === 'welt' || r === 'europa') ? 2 : 1), gr = 0.34 * Math.min(1.8, gross), hoch = px(gr * 0.75);
   for (const z of [...ereignisse].sort((a, b) => rang(a) - rang(b) || a.jahr - b.jahr)) {
@@ -427,19 +584,33 @@ function malen(k, { plaetze, familien, box, Y, sy, anfang, ende, ereignisse, sta
   // 7. Überschrift: die eigene oder die Familiennamen der Eltern
   const namen = [...new Set([start.p.vaterP, start.p.mutterP].filter(Boolean).map(nachname).filter(Boolean))].join(' – ') || nachname(start.p);
   const titel = `· ${((k.stil.titel ?? '').trim() || t('Ahnentafel: {namen}', { namen })).toLocaleUpperCase('de')} ·`;
-  const hoehe = Math.min(1.1 * gross, (box.x1 - box.x0) * 0.7 / mass(titel, 1, schrift));
+  const hoehe = Math.min(1.1 * gross, (box.x1 - box.x0) * (spruch.some(z => z.length) ? 0.46 : 0.7) / mass(titel, 1, schrift));
   satz(hoehe);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillStyle = F.titel;
   schreibe(titel, X((box.x0 + box.x1) / 2), f([0, box.y0 + KOPF * gross * 0.42])[1], hoehe);
+
+  // 8. Sprüche in den oberen Ecken, der linke wie auf der Vorlage Zeile um Zeile eingerückt
+  spruch.forEach((zeilen, rechtsOben) => {
+    if (!zeilen.length) return;
+    const text = zeilen.map(z => z.toLocaleUpperCase('de')), n = text.length;
+    if (rechtsOben) text[n - 1] += ' ·'; else { text[0] = `· ${text[0]}`; text[n - 1] += ' ·'; }
+    const ein = i => (!rechtsOben && i % 2 ? 0.9 : 0), breit = Math.max(...text.map((z, i) => mass(z, SPRUCH_GROSS, schrift) + ein(i)));
+    const gr = SPRUCH_GROSS * gross * Math.min(1, (box.x1 - box.x0) * 0.23 / (breit * gross)), v = gr / SPRUCH_GROSS;
+    satz(gr);
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.fillStyle = F.tinte;
+    text.forEach((z, i) => schreibe(z, (rechtsOben ? rechts - px(breit * v + 0.3) : links + px(0.3)) + px(ein(i) * v), f([0, box.y0])[1] + px((0.4 + i * SPRUCH_ZEILE) * v), gr));
+  });
 }
 
 const kasten = (x, y, b, h) => ({ zug: [[x, y], [x + b, y], [x + b, y + h], [x, y + h]], zu: true }), linie = (...zug) => ({ zug, zu: false });
 export const ZEITTAFEL = {
   name: 'Zeittafel', tipp: 'Jedes Leben ein Balken auf der Zeitachse von oben nach unten, Hochzeiten als Linien, daran die Kinder',
   anordnen, auswahl: zeittafelAuswahl, box: { x0: -2, y0: -1.5, x1: 2, y1: 1.5 }, streng: true, ohnePaare: true, zierName: 'Millimeterpapier und Handschrift',
-  anfang: { geschwister: true }, ohne: ['nachkommen', 'partner', 'rahmen', 'namen', 'linien', 'portraets'],
+  anfang: { geschwister: true }, zeichen: true, ohne: ['nachkommen', 'partner', 'rahmen', 'namen', 'linien', 'portraets'],
   kontur: () => [kasten(-1.7, -1.3, 0.45, 1.7), kasten(1.2, -1.1, 0.45, 1.7), linie([-1.25, -0.5], [1.2, -0.5]), linie([-0.05, -0.5], [-0.05, -0.2]),
     kasten(-0.28, -0.2, 0.45, 1.5), linie([-0.75, -0.5], [-0.75, 0]), kasten(-0.87, 0, 0.24, 1.1), linie([0.6, -0.5], [0.6, 0.1]), kasten(0.48, 0.1, 0.24, 0.9)],
 };

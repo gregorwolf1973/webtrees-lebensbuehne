@@ -47,8 +47,7 @@ export async function ladeDaten() {
   }
   for (const p of personen) {
     if (p.jahrE == null) p.jahrE = 1900;
-    const k = p.kinderP.filter(c => !c.geschaetzt).map(c => c.jahrE);
-    if (p.geschaetzt && k.length) p.jahrE = Math.min(p.jahrE, Math.min(...k) - 16);
+    if (p.geschaetzt) p.jahrE = eingepasst(p);
     p.ende = p.tod ?? (p.geburt ?? p.jahrE) + 80;   // ohne bekanntes Todesjahr: 80 Jahre nach der Geburt
   }
   // Ohne eigene Orte: Region von Kindern oder Eltern übernehmen
@@ -312,6 +311,14 @@ const REGIONEN = [
   ['lateinamerika', /brasil|brazil|argentin|mexiko|mexico|chile|paraguay|uruguay|venezuela/],
   ['australien', /australien|australia|neuseeland|new zealand/],
 ];
+/** Geschätztes Geburtsjahr so verschieben, dass es zu den bekannten passt: nach den eigenen Eltern, nicht nach Tod oder erstem Kind */
+function eingepasst(p) {
+  const eltern = p.eltern.map(x => x.geburt).filter(j => j != null), kinder = p.kinderP.map(c => c.geburt).filter(j => j != null);
+  const spaet = Math.min(p.tod ?? Infinity, p.mutterP?.tod ?? Infinity, (p.vaterP?.tod ?? Infinity) + 1, ...kinder.map(j => j - 16));
+  const frueh = eltern.length ? Math.max(...eltern) + 16 : -Infinity;
+  return p.jahrE >= frueh && p.jahrE <= spaet ? p.jahrE : Math.min(Math.max(p.jahrE, frueh + 12), spaet);
+}
+
 export function regionenVonOrt(name) {
   const n = name.toLowerCase();
   return REGIONEN.filter(([, muster]) => muster.test(n)).map(([r]) => r);

@@ -306,12 +306,18 @@ final class LebensbuehneModule extends AbstractModule implements ModuleCustomInt
         $eigenePfad = Webtrees::DATA_DIR . 'lebensbuehne/zeitgeschehen.json';
         $eigene     = is_file($eigenePfad) ? json_decode((string) file_get_contents($eigenePfad), true) : [];
 
+        // eigene Sprüche für die Ecken der Zeittafel (data/lebensbuehne/sprueche.json: {"links": "…", "rechts": "…"})
+        $spruchPfad = Webtrees::DATA_DIR . 'lebensbuehne/sprueche.json';
+        $sprueche   = is_file($spruchPfad) ? json_decode((string) file_get_contents($spruchPfad), true) : [];
+        $sprueche   = array_filter(array_intersect_key(is_array($sprueche) ? $sprueche : [], ['links' => 1, 'rechts' => 1]), 'is_string');
+
         $sprache = $this->sprache();
         $musik   = $this->musikDatei();
         $config  = [
             'sprache'       => $sprache,
             'texte'         => (object) $this->texte($sprache),
             'zeitgeschehenEigen' => is_array($eigene) ? array_values(array_filter($eigene, 'is_array')) : [],
+            'sprueche'      => (object) $sprueche,
             'klaengeMit'    => (object) $klaengeMit,
             'lieder'        => $lieder,
             'daten'         => route(self::ROUTE_DATEN, ['tree' => $tree->name(), 'xref' => $individual->xref()]),
